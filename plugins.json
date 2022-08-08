@@ -1,0 +1,333 @@
+[
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/9kMovies.cs3",
+        "status": 1,
+        "version": 15,
+        "name": "9kMovies",
+        "internalName": "9kMovies",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "9kMovies (Info & Org) - Bollywood, Dual Audio & South Indian Movies",
+        "fileSize": 58482,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "hi",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://9kmovies.info/wp-content/uploads/2025/12/cropped-9kmovies-logo-150x150.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-891daf585f24ca9691f09121025271d5939c59b90f557be79a6ba9448fffaf95"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BanglaPlex.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "BanglaPlex",
+        "internalName": "BanglaPlex",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "BanglaPlex Movies & Web Series",
+        "fileSize": 41199,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://banglaplex.one/uploads/system_logo/favicon_61916a9838d38.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-36bae7efcf5992fea2959471ad5ffb70ca36669fccb82ec0a691e28e1b4e0e0a"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BdixBdipTV.cs3",
+        "status": 1,
+        "version": 10,
+        "name": "BdixBdipTV",
+        "internalName": "BdixBdipTV",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "BDIX Live Tv in Bangladesh",
+        "fileSize": 16863,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Live"
+        ],
+        "iconUrl": "http://tv.bdiptv.net/assets/images/Live1.jpeg",
+        "apiVersion": 1,
+        "fileHash": "sha256-8f7264480478dd08fcd9ed584b2484c8588f7fdc0927abbd92d57fdfa9164d76"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BdixCircleftp.cs3",
+        "status": 1,
+        "version": 28,
+        "name": "BdixCircleftp",
+        "internalName": "BdixCircleftp",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "Only works in Bangladesh. Works even in internet Shutdown",
+        "fileSize": 27774,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Cartoon",
+            "AsianDrama",
+            "Others",
+            "Documentary"
+        ],
+        "iconUrl": "http://new.circleftp.net/static/media/logo.fce2c9029060a10687b8.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-0d1dbb26dc4da14b8c967184a486d9a64fcab7b48ce4d1e0ba7ea35485e0432e"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BdixCloudTV.cs3",
+        "status": 0,
+        "version": 8,
+        "name": "BdixCloudTV",
+        "internalName": "BdixCloudTV",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "BDIX Live Tv in Bangladesh",
+        "fileSize": 17223,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Live"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/refs/heads/master/BdixCloudTV/icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-1056e12a6e39ed61256626ff330b36e00aa50a608489a8409409405d0ec24578"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BdixDflix.cs3",
+        "status": 0,
+        "version": 12,
+        "name": "BdixDflix",
+        "internalName": "BdixDflix",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "Discovery BDIX Provider",
+        "fileSize": 19037,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Cartoon",
+            "AsianDrama",
+            "Others",
+            "Documentary"
+        ],
+        "iconUrl": "https://www.google.com/s2/favicons?domain=discoverynetbd.com&sz=128",
+        "apiVersion": 1,
+        "fileHash": "sha256-6ca68bf7465a77aff78840559ae84c1b4d1a202e5fa03fd1615b53859056df79"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BdixDhakaFlix.cs3",
+        "status": 0,
+        "version": 9,
+        "name": "BdixDhakaFlix",
+        "internalName": "BdixDhakaFlix",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "Dhaka Flix BDIX Provider",
+        "fileSize": 34317,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Cartoon",
+            "AsianDrama",
+            "Others",
+            "Documentary"
+        ],
+        "iconUrl": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/refs/heads/master/BdixDhakaFlix/icon.jpg",
+        "apiVersion": 1,
+        "fileHash": "sha256-53ca578a3b368a9193d038a8f9a3e0932bec90cfc8971e885f2e7524276c38c9"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/BdixRoarZone.cs3",
+        "status": 1,
+        "version": 2,
+        "name": "BdixRoarZone",
+        "internalName": "BdixRoarZone",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "RoarZone Media Server (BDIX). Works on RoarZone / BDIX networks in Bangladesh.",
+        "fileSize": 53582,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "Cartoon",
+            "AsianDrama",
+            "Documentary",
+            "Others"
+        ],
+        "iconUrl": "https://roarzone.net/logo.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-35b6ff844a067c161d870e412ec5a233ed6d07d0dfe98102ffaccac543ba614c"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/CineDoze.cs3",
+        "status": 1,
+        "version": 1,
+        "name": "CineDoze",
+        "internalName": "CineDoze",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "CineDoze Movies & Web Series",
+        "fileSize": 52435,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "NSFW",
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://cinedoze.me/wp-content/uploads/2024/05/cropped-4980085-192x192.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-2a229d6d0367c12ddad390c54818cf664365871b20fbe4cd70dcedf35c3cf71e"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/EmwBD.cs3",
+        "status": 1,
+        "version": 21,
+        "name": "EmwBD",
+        "internalName": "EmwBD",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "Movie website in Bangladesh",
+        "fileSize": 65834,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AnimeMovie",
+            "AsianDrama",
+            "NSFW"
+        ],
+        "iconUrl": "https://www.emwbd.site/wp-content/uploads/2025/12/cropped-ChatGPT-Image-Dec-9-2025-12_45_24-PM-192x192.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-7dda2f9f3d292a9e709aa20e167801faa17997f5c2c44f5ec2df0777f9a71c17"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/Mlsbd.cs3",
+        "status": 1,
+        "version": 18,
+        "name": "Mlsbd",
+        "internalName": "Mlsbd",
+        "authors": [
+            "Redowan"
+        ],
+        "description": "The largest movie link store in Bangladesh",
+        "fileSize": 52720,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "bn",
+        "tvTypes": [
+            "NSFW",
+            "Movie",
+            "TvSeries",
+            "AnimeMovie",
+            "AsianDrama"
+        ],
+        "iconUrl": "https://mlsbd.co/wp-content/uploads/2020/09/mlsbd-icon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-c775687edde2488e14a28a31a1110f2c3e69247f8a823ac803b59c21b44e2538"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/MoviPK.cs3",
+        "status": 1,
+        "version": 5,
+        "name": "MoviPK",
+        "internalName": "MoviPK",
+        "authors": [
+            "MoviPK,Redowan"
+        ],
+        "description": "Watch & Download Bollywood, Hollywood Hindi Dubbed, South Indian, and Web Series",
+        "fileSize": 26340,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "en",
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "iconUrl": "https://www.movi.pk/wp-content/uploads/2024/12/favicon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-8c4e0f622e6b6a4739f0c2b7f7cfb631356b7e29d0e92ef37bdf43210e68347b"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/Mp4Moviez.cs3",
+        "status": 1,
+        "version": 4,
+        "name": "Mp4Moviez",
+        "internalName": "Mp4Moviez",
+        "authors": [
+            "salman731"
+        ],
+        "description": "Download Mp4Moviez free full movies, high quality movies, latest movies from Mp4Moviez. Mp4moviez is number one entertainment hollywood bollywood website and provide free Mp4moviez full movie download facility",
+        "fileSize": 13275,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "hi",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "NSFW"
+        ],
+        "iconUrl": "https://www.mp4moviez.capital/images/mp4moviez.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-de3f9dba97c6ca3a109939ee4946c848bbff2fd5d386ea71f0af6afaa169b875"
+    },
+    {
+        "url": "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/builds/TheMoviesFlix.cs3",
+        "status": 1,
+        "version": 7,
+        "name": "TheMoviesFlix",
+        "internalName": "TheMoviesFlix",
+        "authors": [
+            "salman731,Redowan"
+        ],
+        "description": "720p Movies, 1080p movies, Dual Audio Movies, Hindi Dubbed Series, Hollywood Movies",
+        "fileSize": 50087,
+        "repositoryUrl": "https://github.com/redowan99/Redowan-CloudStream",
+        "language": "hi",
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "NSFW"
+        ],
+        "iconUrl": "https://themoviesflix.talk/wp-content/uploads/2025/09/moviesflix-favicon.png",
+        "apiVersion": 1,
+        "fileHash": "sha256-02cacf44349bcdbb2f5e068cff7bb6213e4a4325e239e7d9042277fd931f7810"
+    }
+]
