@@ -57,7 +57,6 @@ class CineDozeProvider : MainAPI() {
         "/genre/telugu-movies/" to "Telugu Movies",
         "/genre/korean-movies-drama/" to "Korean Movies & Drama",
         "/genre/web-series/" to "Web Series",
-        "/genre/anime/" to "Anime",
         "/genre/animation/" to "Animation",
         "/genre/horror/" to "Horror",
         "/genre/adult/" to "Adult"
