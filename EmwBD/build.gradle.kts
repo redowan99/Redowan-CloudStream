@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 16
+version = 19
 
 android {
     namespace = "com.redowan"
@@ -10,13 +10,13 @@ cloudstream {
     authors = listOf("Redowan")
 
     /**
-    * Status int as the following:
-    * 0: Down
-    * 1: Ok
-    * 2: Slow
-    * 3: Beta only
-    * */
-    status = 0 // will be 3 if unspecified
+     * Status int as the following:
+     * 0: Down
+     * 1: Ok
+     * 2: Slow
+     * 3: Beta only
+     */
+    status = 1
 
     tvTypes = listOf(
         "Movie",
@@ -27,5 +27,11 @@ cloudstream {
     )
     language = "bn"
 
-    iconUrl = "https://www.emwbd.xyz/wp-content/uploads/2024/07/cropped-20240718_170236-192x192.png"
+    iconUrl = "https://www.emwbd.site/wp-content/uploads/2025/12/cropped-ChatGPT-Image-Dec-9-2025-12_45_24-PM-192x192.png"
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.github.recloudstream.cloudstream:library:-SNAPSHOT")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
 }
