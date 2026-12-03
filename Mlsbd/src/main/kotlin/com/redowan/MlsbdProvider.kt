@@ -301,13 +301,13 @@ class MlsbdProvider : MainAPI() { // all providers must be an instance of MainAP
         val year = getYearFromString(title)
         val image = doc.select("img.aligncenter").attr("src")
         val plot = listOf(
-            postTitle,
-            doc.select(".misc").text(),
-            doc.select(".details").text(),
-            doc.select(".storyline").text(),
-            doc.select(".production").text(),
-            doc.select(".media").text()
-        ).filter { it.isNotBlank() }.joinToString("<br>")
+            formatPlotSection(postTitle),
+            formatPlotBlock(doc.select(".misc")),
+            formatPlotBlock(doc.select(".details")),
+            formatPlotBlock(doc.select(".storyline")),
+            formatPlotBlock(doc.select(".production")),
+            formatPlotBlock(doc.select(".media"))
+        ).filter { it.isNotBlank() }.joinToString("<br><br>")
 
         val isNsfw = detectedNsfw || title.contains("18+", ignoreCase = true)
 
@@ -357,6 +357,19 @@ class MlsbdProvider : MainAPI() { // all providers must be an instance of MainAP
                 }
             }
         }
+    }
+
+    private fun formatPlotSection(text: String): String = text.trim()
+
+    private fun formatPlotBlock(elements: org.jsoup.select.Elements): String {
+        if (elements.isEmpty()) return ""
+        return elements.joinToString("<br>") { el ->
+            el.html()
+                .split(Regex("""(?i)<br\s*/?>"""))
+                .map { Jsoup.parseBodyFragment(it).text().trim() }
+                .filter { it.isNotBlank() }
+                .joinToString("<br>")
+        }.trim()
     }
 
     private fun collectSectionLinks(sectionDiv: Element): String {
