@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 27
+version = 28
 
 android {
     namespace = "com.redowan"
@@ -32,4 +32,10 @@ cloudstream {
     language = "bn"
 
     iconUrl = "http://new.circleftp.net/static/media/logo.fce2c9029060a10687b8.png"
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.github.recloudstream.cloudstream:library:-SNAPSHOT")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
 }
