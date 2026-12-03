@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 3
+version = 4
 
 android {
     namespace = "com.redowan"
@@ -28,5 +28,5 @@ cloudstream {
     )
     language = "hi"
 
-    iconUrl = "https://www.mp4moviez.glass/images/mp4moviez.png"
+    iconUrl = "https://www.mp4moviez.capital/images/mp4moviez.png"
 }

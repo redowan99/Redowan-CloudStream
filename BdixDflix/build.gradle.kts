@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 10
+version = 11
 
 android {
     namespace = "com.redowan"
@@ -36,5 +36,5 @@ cloudstream {
     )
     language = "bn"
 
-    iconUrl = "https://dflix.discoveryftp.net/assets/images/icon.png"
+    iconUrl = "https://www.google.com/s2/favicons?domain=discoverynetbd.com&sz=128"
 }

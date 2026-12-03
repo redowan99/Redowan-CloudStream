@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 6
+version = 7
 
 android {
     namespace = "com.redowan"
@@ -23,5 +23,5 @@ cloudstream {
     )
     language = "bn"
 
-    iconUrl = "http://172.19.178.180/assets/logos/Cloudtv.png"
+    iconUrl = "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/refs/heads/master/BdixCloudTV/icon.png"
 }
