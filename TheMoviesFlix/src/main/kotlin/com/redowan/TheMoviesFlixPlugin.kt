@@ -11,5 +11,6 @@ class TheMoviesFlixPlugin : Plugin() {
         registerExtractorAPI(GDFlix())
         registerExtractorAPI(GDFlix1())
         registerExtractorAPI(GDFlix2())
+        registerExtractorAPI(HubCloud())
     }
 }
