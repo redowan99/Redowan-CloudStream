@@ -86,8 +86,8 @@ class RoarZoneProviderTest {
         assertTrue("Expected episodes to have non-blank names", series.episodes.all { !it.name.isNullOrBlank() })
         assertTrue("Expected episodes not to populate posterUrl", series.episodes.all { it.posterUrl == null })
         assertTrue("Expected formatted series plot", !series.plot.isNullOrBlank())
-        assertTrue("Expected series trailers", !series.trailers.isNullOrEmpty())
-        assertTrue("Expected https series trailer URLs", series.trailers.all { it.startsWith("https://") })
+        assertTrue("Expected series trailers", series.trailers.isNotEmpty())
+        assertTrue("Expected https series trailer URLs", series.trailers.all { it.extractorUrl.startsWith("https://") })
 
         val firstEp = series.episodes.first()
         val (epLinks, epSubs) = tester.testLoadLinks(firstEp.data, verbose = true)
@@ -114,8 +114,8 @@ class RoarZoneProviderTest {
         assertTrue("Expected movie tags", !movie.tags.isNullOrEmpty())
         assertTrue("Expected movie duration > 0", (movie.duration ?: 0) > 0)
         assertTrue("Expected formatted movie plot with <br><br>", movie.plot?.contains("<br><br>") == true)
-        assertTrue("Expected movie trailers", !movie.trailers.isNullOrEmpty())
-        assertTrue("Expected https movie trailer URLs", movie.trailers.all { it.startsWith("https://") })
+        assertTrue("Expected movie trailers", movie.trailers.isNotEmpty())
+        assertTrue("Expected https movie trailer URLs", movie.trailers.all { it.extractorUrl.startsWith("https://") })
 
         val (movieLinks, _) = tester.testLoadLinks(movie.dataUrl, verbose = true)
         assertTrue("Expected non-empty movie links", movieLinks.isNotEmpty())
