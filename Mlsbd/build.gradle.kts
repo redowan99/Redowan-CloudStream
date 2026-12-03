@@ -32,7 +32,7 @@ cloudstream {
     )
     language = "bn"
 
-    iconUrl = "https://mlsbd.co/wp-content/uploads/2020/08/MLSBD-Logo.png"
+    iconUrl = "https://mlsbd.co/wp-content/uploads/2020/09/mlsbd-icon.png"
 }
 
 dependencies {
