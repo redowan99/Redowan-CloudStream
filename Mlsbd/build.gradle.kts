@@ -8,7 +8,7 @@ android {
 cloudstream {
     // All of these properties are optional, you can safely remove them
 
-    description = "The largest movie link store in Bangladesh (18+ / NSFW)"
+    description = "The largest movie link store in Bangladesh"
     authors = listOf("Redowan")
 
     /**
