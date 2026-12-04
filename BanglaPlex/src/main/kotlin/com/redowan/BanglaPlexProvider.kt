@@ -24,7 +24,7 @@ import com.lagradost.cloudstream3.utils.loadExtractor
 import org.jsoup.nodes.Element
 
 open class BanglaPlexProvider : MainAPI() {
-    override var mainUrl = "https://banglaplex.biz"
+    override var mainUrl = "https://banglaplex.one"
     override var name = "BanglaPlex"
     override var lang = "bn"
     override val hasMainPage = true
