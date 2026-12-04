@@ -1,0 +1,157 @@
+package com.redowan
+
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.MovieLoadResponse
+import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.extractorApis
+import com.lagradost.cloudstreamtest.ProviderTester
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.TimeUnit
+
+class NineKMoviesProviderTest {
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    @Before
+    fun registerExtractors() {
+        listOf(
+            WatchOnlineMom(),
+            HubCloud(),
+            GDFlix(),
+            GDFlixNew10(),
+            GDFlixVip(),
+            GDFlixCfd2(),
+            GDFlixCfd3(),
+            GDFlixCfd4(),
+            StreamTapeSite(),
+            StreamTapeTo(),
+            StreamTapeToTld(),
+            DoodLi()
+        ).forEach { ext ->
+            if (extractorApis.none { it.mainUrl == ext.mainUrl }) {
+                extractorApis.add(ext)
+            }
+        }
+    }
+
+    @Test
+    fun testInfoProviderEndToEnd() = runBlocking {
+        val provider = NineKMoviesProvider()
+        verifyProviderCategoriesAndPagination(provider)
+        verifySearchLoadAndPlayableStreams(
+            provider = provider,
+            searchQuery = "Assi",
+            movieUrl = "https://9kmovies.info/assi-2026-hindi/",
+            seriesUrl = "https://9kmovies.info/the-pitt-2026-amzn-hindi-org-s02e15-dual-audio-series/"
+        )
+    }
+
+    @Test
+    fun testOrgProviderEndToEnd() = runBlocking {
+        val provider = NineKMoviesOrgProvider()
+        verifyProviderCategoriesAndPagination(provider)
+        verifySearchLoadAndPlayableStreams(
+            provider = provider,
+            searchQuery = "Jogi",
+            movieUrl = "https://9kmovies.org/jogi-2022-nf-hind/",
+            seriesUrl = "https://9kmovies.org/beef-2026-nf-hindi-org-s02ep01-08-dual-audio-series/"
+        )
+    }
+
+    private suspend fun verifyProviderCategoriesAndPagination(provider: MainAPI) {
+        val tester = ProviderTester(provider)
+        val pages = tester.testMainPage(verbose = true)
+
+        assertTrue(
+            "${provider.name}: Expected all ${provider.mainPage.size} mainPage categories (got ${pages.size})",
+            pages.size == provider.mainPage.size
+        )
+
+        pages.forEach { page ->
+            val list = page.items.firstOrNull()
+            assertTrue(
+                "${provider.name}: Expected non-empty items for ${list?.name}",
+                list != null && list.list.isNotEmpty()
+            )
+            assertTrue(
+                "${provider.name}: Expected at least one posterUrl in ${list!!.name}",
+                list.list.any { !it.posterUrl.isNullOrBlank() }
+            )
+            assertTrue(
+                "${provider.name}: Expected no lazy data:image placeholder in ${list.name}",
+                list.list.none { it.posterUrl?.startsWith("data:image") == true }
+            )
+        }
+
+        val samplePoster = pages.first().items.first().list.firstNotNullOf { it.posterUrl }
+        val imgReq = Request.Builder().url(samplePoster).header("Referer", "${provider.mainUrl}/").build()
+        httpClient.newCall(imgReq).execute().use { resp ->
+            assertTrue("${provider.name}: Expected HTTP 200 poster (got ${resp.code})", resp.code == 200)
+        }
+
+        val bollywood = provider.mainPage.first { it.name == "Bollywood" }
+        val page2 = provider.getMainPage(2, MainPageRequest(bollywood.name, bollywood.data, bollywood.horizontalImages))
+        assertTrue("${provider.name}: Expected page 2 items for Bollywood", page2?.items?.any { it.list.isNotEmpty() } == true)
+    }
+
+    private suspend fun verifySearchLoadAndPlayableStreams(
+        provider: MainAPI,
+        searchQuery: String,
+        movieUrl: String,
+        seriesUrl: String
+    ) {
+        val tester = ProviderTester(provider)
+        assertTrue("${provider.name}: Expected blank search to return empty", provider.search("  ").orEmpty().isEmpty())
+
+        val searchResults = tester.testSearch(searchQuery, verbose = true)
+        assertTrue("${provider.name}: Expected search results for '$searchQuery'", searchResults.isNotEmpty())
+
+        val movieLoad = tester.testLoad(movieUrl, verbose = true)
+        assertTrue("${provider.name}: Expected MovieLoadResponse", movieLoad is MovieLoadResponse)
+        val movie = movieLoad as MovieLoadResponse
+        assertTrue("${provider.name}: Expected formatted plot with <br>", movie.plot?.contains("<br>") == true)
+        assertTrue("${provider.name}: Expected movie dataUrl", movie.dataUrl.isNotBlank())
+
+        val (links, _) = tester.testLoadLinks(movie.dataUrl, verbose = true)
+        assertTrue("${provider.name}: Expected non-empty links for movie", links.isNotEmpty())
+        assertTrue(
+            "${provider.name}: Expected at least one ExoPlayer-playable stream",
+            links.any { isPlayableLink(it) }
+        )
+
+        val seriesLoad = tester.testLoad(seriesUrl, verbose = true)
+        assertTrue("${provider.name}: Expected TvSeriesLoadResponse", seriesLoad is TvSeriesLoadResponse)
+        val series = seriesLoad as TvSeriesLoadResponse
+        assertTrue("${provider.name}: Expected episodes", series.episodes.isNotEmpty())
+        assertTrue("${provider.name}: Expected episodes not to set posterUrl", series.episodes.all { it.posterUrl == null })
+    }
+
+    private fun isPlayableLink(link: ExtractorLink): Boolean {
+        val reqBuilder = Request.Builder().url(link.url)
+        link.referer.takeIf { it.isNotBlank() }?.let { reqBuilder.header("Referer", it) }
+        return runCatching {
+            if (link.type == ExtractorLinkType.M3U8) {
+                httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    resp.code == 200 && resp.body.string().contains("#EXTM3U")
+                }
+            } else {
+                reqBuilder.header("Range", "bytes=0-1023")
+                httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    val contentType = resp.header("Content-Type").orEmpty()
+                    (resp.code == 206 || (resp.code == 200 && contentType.startsWith("video/"))) &&
+                        resp.body.bytes().isNotEmpty()
+                }
+            }
+        }.getOrDefault(false)
+    }
+}

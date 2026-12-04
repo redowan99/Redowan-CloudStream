@@ -7,10 +7,19 @@ import com.lagradost.cloudstream3.plugins.Plugin
 @CloudstreamPlugin
 class NineKMoviesPlugin : Plugin() {
     override fun load(context: Context) {
-        // All providers should be added in this manner. Please don't edit the providers list directly.
         registerMainAPI(NineKMoviesProvider())
+        registerMainAPI(NineKMoviesOrgProvider())
+        registerExtractorAPI(WatchOnlineMom())
+        registerExtractorAPI(HubCloud())
+        registerExtractorAPI(GDFlix())
+        registerExtractorAPI(GDFlixNew10())
+        registerExtractorAPI(GDFlixVip())
+        registerExtractorAPI(GDFlixCfd2())
+        registerExtractorAPI(GDFlixCfd3())
+        registerExtractorAPI(GDFlixCfd4())
         registerExtractorAPI(StreamTapeSite())
         registerExtractorAPI(StreamTapeTo())
+        registerExtractorAPI(StreamTapeToTld())
         registerExtractorAPI(DoodLi())
     }
 }
