@@ -234,32 +234,43 @@ open class GDFlix : ExtractorApi() {
                 val targetUrl = if (href.startsWith("http")) href else "$domain$href"
                 Log.d(tag, "Found Cloud R2 link text='$text', targetUrl='$targetUrl'")
 
-                try {
-                    val targetRes = app.get(targetUrl, referer = pageUrl, timeout = 30L)
-                    val targetDoc = targetRes.document
+                if (targetUrl.contains(".r2.dev") && targetUrl.startsWith("http")) {
+                    callback(
+                        newExtractorLink(
+                            source = "$name [Cloud R2]",
+                            name = "$name [Cloud R2]",
+                            url = targetUrl,
+                            type = ExtractorLinkType.VIDEO
+                        )
+                    )
+                } else {
+                    try {
+                        val targetRes = app.get(targetUrl, referer = pageUrl, timeout = 30L)
+                        val targetDoc = targetRes.document
 
-                    val directUrl = targetDoc.selectFirst("a.btn-success, a.btn-primary, a[href*='download'], a.btn")?.attr("href")
-                        ?.ifBlank { null }
-                        ?: targetRes.url
+                        val directUrl = targetDoc.selectFirst("a.btn-success, a.btn-primary, a[href*='download'], a.btn")?.attr("href")
+                            ?.ifBlank { null }
+                            ?: targetRes.url
 
-                    Log.d(tag, "Extracted Cloud R2 directUrl: '$directUrl'")
+                        Log.d(tag, "Extracted Cloud R2 directUrl: '$directUrl'")
 
-                    if (directUrl.isNotBlank() && directUrl.startsWith("http")) {
-                        if (directUrl.contains("pixeldrain.com") || directUrl.contains("pixeldra.in")) {
-                            loadExtractor(directUrl, pageUrl, subtitleCallback, callback)
-                        } else {
-                            callback(
-                                newExtractorLink(
-                                    source = "$name [Cloud R2]",
-                                    name = "$name [Cloud R2]",
-                                    url = directUrl,
-                                    type = ExtractorLinkType.VIDEO
+                        if (directUrl.isNotBlank() && directUrl.startsWith("http")) {
+                            if (directUrl.contains("pixeldrain.com") || directUrl.contains("pixeldra.in")) {
+                                loadExtractor(directUrl, pageUrl, subtitleCallback, callback)
+                            } else {
+                                callback(
+                                    newExtractorLink(
+                                        source = "$name [Cloud R2]",
+                                        name = "$name [Cloud R2]",
+                                        url = directUrl,
+                                        type = ExtractorLinkType.VIDEO
+                                    )
                                 )
-                            )
+                            }
                         }
+                    } catch (e: Exception) {
+                        Log.e(tag, "Error resolving Cloud R2 link '$targetUrl': ${e.message}")
                     }
-                } catch (e: Exception) {
-                    Log.e(tag, "Error resolving Cloud R2 link '$targetUrl': ${e.message}")
                 }
             }
         }

@@ -62,9 +62,12 @@ class BanglaPlexProviderTest {
             }
         }
 
-        val firstPage = provider.mainPage.first()
-        val page2 = provider.getMainPage(2, MainPageRequest(firstPage.name, firstPage.data, firstPage.horizontalImages))
-        assertTrue("Expected page 2 items", page2.items.any { it.list.isNotEmpty() })
+        val genrePage = provider.mainPage.first { it.name == "Bengali Movies" }
+        val page1Urls = pages.first { it.items.first().name == "Bengali Movies" }.items.first().list.map { it.url }.toSet()
+        val page2 = provider.getMainPage(2, MainPageRequest(genrePage.name, genrePage.data, genrePage.horizontalImages))
+        val page2List = page2.items.firstOrNull()?.list.orEmpty()
+        assertTrue("Expected page 2 items", page2List.isNotEmpty())
+        assertTrue("Expected page 2 items to differ from page 1", page2List.any { it.url !in page1Urls })
     }
 
     @Test

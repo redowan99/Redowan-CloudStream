@@ -50,10 +50,13 @@ open class BanglaPlexProvider : MainAPI() {
     override suspend fun getMainPage(
         page: Int, request: MainPageRequest
     ): HomePageResponse {
-        val path = if (request.data.isBlank()) {
-            if (page > 1) "/page/$page/" else "/"
-        } else {
-            if (page > 1) "${request.data}?page=$page" else request.data
+        if (request.data.isBlank() && page > 1) {
+            return newHomePageResponse(request.name, emptyList(), hasNext = false)
+        }
+        val path = when {
+            request.data.isBlank() -> "/"
+            page > 1 -> "${request.data.removeSuffix(".html")}/${(page - 1) * 24}.html"
+            else -> request.data
         }
         val url = fixUrl(path)
 
@@ -69,8 +72,9 @@ open class BanglaPlexProvider : MainAPI() {
             .mapNotNull { toResult(it) }
             .distinctBy { it.url }
 
+        val hasNext = request.data.isNotBlank() && items.isNotEmpty()
         Log.d(tag, "getMainPage success: name='${request.name}', found ${items.size} items")
-        return newHomePageResponse(request.name, items, hasNext = items.isNotEmpty())
+        return newHomePageResponse(request.name, items, hasNext = hasNext)
     }
 
     private fun toResult(post: Element): SearchResponse? {
