@@ -9,8 +9,11 @@ class NineKMoviesPlugin : Plugin() {
     override fun load(context: Context) {
         registerMainAPI(NineKMoviesProvider())
         registerMainAPI(NineKMoviesOrgProvider())
+        registerExtractorAPI(UploadFlix())
+        registerExtractorAPI(UploadFlixNet())
         registerExtractorAPI(WatchOnlineMom())
         registerExtractorAPI(HubCloud())
+        registerExtractorAPI(HubCloudFoo())
         registerExtractorAPI(GDFlix())
         registerExtractorAPI(GDFlixNew10())
         registerExtractorAPI(GDFlixVip())

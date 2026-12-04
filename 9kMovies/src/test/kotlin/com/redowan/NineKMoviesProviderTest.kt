@@ -25,8 +25,11 @@ class NineKMoviesProviderTest {
     @Before
     fun registerExtractors() {
         listOf(
+            UploadFlix(),
+            UploadFlixNet(),
             WatchOnlineMom(),
             HubCloud(),
+            HubCloudFoo(),
             GDFlix(),
             GDFlixNew10(),
             GDFlixVip(),
@@ -50,8 +53,8 @@ class NineKMoviesProviderTest {
         verifyProviderCategoriesAndPagination(provider)
         verifySearchLoadAndPlayableStreams(
             provider = provider,
-            searchQuery = "Assi",
-            movieUrl = "https://9kmovies.info/assi-2026-hindi/",
+            searchQuery = "Machine",
+            movieUrl = "https://9kmovies.info/machine-2017-hindi/",
             seriesUrl = "https://9kmovies.info/the-pitt-2026-amzn-hindi-org-s02e15-dual-audio-series/"
         )
     }
@@ -124,6 +127,20 @@ class NineKMoviesProviderTest {
 
         val (links, _) = tester.testLoadLinks(movie.dataUrl, verbose = true)
         assertTrue("${provider.name}: Expected non-empty links for movie", links.isNotEmpty())
+        val firstPartyLinks = links.filter {
+            it.name.startsWith("UploadFlix") ||
+                it.name.startsWith("WatchOnline") ||
+                it.name.startsWith("HubCloud") ||
+                it.name.startsWith("GDFlix")
+        }
+        assertTrue(
+            "${provider.name}: Expected UploadFlix/WatchOnline/HubCloud/GDFlix stream links",
+            firstPartyLinks.isNotEmpty()
+        )
+        assertTrue(
+            "${provider.name}: Expected EVERY emitted first-party link to be ExoPlayer-playable (206 seekable or valid TS HLS)",
+            firstPartyLinks.all { isPlayableLink(it) }
+        )
         assertTrue(
             "${provider.name}: Expected at least one ExoPlayer-playable stream",
             links.any { isPlayableLink(it) }
@@ -139,17 +156,46 @@ class NineKMoviesProviderTest {
     private fun isPlayableLink(link: ExtractorLink): Boolean {
         val reqBuilder = Request.Builder().url(link.url)
         link.referer.takeIf { it.isNotBlank() }?.let { reqBuilder.header("Referer", it) }
+        link.headers.forEach { (k, v) -> reqBuilder.header(k, v) }
         return runCatching {
             if (link.type == ExtractorLinkType.M3U8) {
-                httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                    resp.code == 200 && resp.body.string().contains("#EXTM3U")
+                val master = httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (resp.code != 200) return@use null
+                    resp.body.string().takeIf { it.contains("#EXTM3U") }
+                } ?: return@runCatching false
+                val variantRel = master.lineSequence().map { it.trim() }
+                    .firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return@runCatching true
+                val variantUrl = java.net.URI(link.url).resolve(variantRel).toString()
+                val vReq = Request.Builder().url(variantUrl).apply {
+                    link.referer.takeIf { it.isNotBlank() }?.let { header("Referer", it) }
+                    link.headers.forEach { (k, v) -> header(k, v) }
+                }.build()
+                val variant = httpClient.newCall(vReq).execute().use { resp ->
+                    if (resp.code != 200) return@use null
+                    resp.body.string().takeIf { it.contains("#EXTM3U") }
+                } ?: return@runCatching false
+                val segRel = variant.lineSequence().map { it.trim() }
+                    .firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return@runCatching true
+                val segUrl = java.net.URI(variantUrl).resolve(segRel).toString()
+                val sReq = Request.Builder().url(segUrl).apply {
+                    link.referer.takeIf { it.isNotBlank() }?.let { header("Referer", it) }
+                    link.headers.forEach { (k, v) -> header(k, v) }
+                }.build()
+                httpClient.newCall(sReq).execute().use { resp ->
+                    val ct = resp.header("Content-Type").orEmpty().lowercase()
+                    if (resp.code !in listOf(200, 206) || ct.startsWith("image/") || ct.startsWith("text/html")) {
+                        return@use false
+                    }
+                    val first = ByteArray(1)
+                    resp.body.byteStream().use { it.read(first) == 1 && first[0] == 0x47.toByte() }
                 }
             } else {
-                reqBuilder.header("Range", "bytes=0-1023")
+                reqBuilder.header("Range", "bytes=64-1023")
                 httpClient.newCall(reqBuilder.build()).execute().use { resp ->
-                    val contentType = resp.header("Content-Type").orEmpty()
-                    (resp.code == 206 || (resp.code == 200 && contentType.startsWith("video/"))) &&
-                        resp.body.bytes().isNotEmpty()
+                    val contentType = resp.header("Content-Type").orEmpty().lowercase()
+                    if (resp.code != 206 || contentType.startsWith("text/html")) return@use false
+                    val buf = ByteArray(16)
+                    resp.body.byteStream().use { it.read(buf) > 0 }
                 }
             }
         }.getOrDefault(false)

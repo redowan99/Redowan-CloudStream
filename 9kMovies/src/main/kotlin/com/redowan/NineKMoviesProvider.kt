@@ -375,10 +375,12 @@ open class NineKMoviesProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ) {
         when {
+            "uploadflix." in url -> UploadFlix().getUrl(url, referer, subtitleCallback, callback)
             "watch-online.mom" in url -> WatchOnlineMom().getUrl(url, referer, subtitleCallback, callback)
             "hubcloud." in url -> HubCloud().getUrl(url, referer, subtitleCallback, callback)
             "gdflix." in url -> GDFlix().getUrl(url, referer, subtitleCallback, callback)
-            else -> loadExtractor(url, referer, subtitleCallback, callback)
+            "streamtape." in url || "dood." in url || "voe.sx" in url || "luluvdo." in url ->
+                loadExtractor(url, referer, subtitleCallback, callback)
         }
     }
 
