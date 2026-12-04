@@ -3,6 +3,8 @@ package com.redowan
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.TvSeriesSearchResponse
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.extractorApis
 import com.lagradost.cloudstreamtest.ProviderTester
@@ -30,6 +32,7 @@ class BanglaPlexProviderTest {
             StreamHGTo(),
             Vibuxer(),
             GDFlix(),
+            GDFlixVip(),
             GDFlixNew1(),
             GDFlixNew2(),
             GDFlixNew3(),
@@ -62,6 +65,12 @@ class BanglaPlexProviderTest {
             }
         }
 
+        val webSeriesPage = pages.first { it.items.first().name == "Bengali Web Series" }
+        assertTrue(
+            "Expected TvSeriesSearchResponse in Bengali Web Series",
+            webSeriesPage.items.first().list.any { it is TvSeriesSearchResponse && it.type == TvType.TvSeries }
+        )
+
         val genrePage = provider.mainPage.first { it.name == "Bengali Movies" }
         val page1Urls = pages.first { it.items.first().name == "Bengali Movies" }.items.first().list.map { it.url }.toSet()
         val page2 = provider.getMainPage(2, MainPageRequest(genrePage.name, genrePage.data, genrePage.horizontalImages))
@@ -83,9 +92,12 @@ class BanglaPlexProviderTest {
         assertTrue("Expected MovieLoadResponse", movieLoad is MovieLoadResponse)
         val movie = movieLoad as MovieLoadResponse
         assertTrue("Expected movie dataUrl", movie.dataUrl.isNotBlank())
+        assertTrue("Expected movie tags", !movie.tags.isNullOrEmpty())
+        assertTrue("Expected formatted movie plot with <br><br>", movie.plot?.contains("<br><br>") == true)
 
         val (links, _) = tester.testLoadLinks(movie.dataUrl, verbose = true)
         assertTrue("Expected non-empty extracted links", links.isNotEmpty())
+        assertTrue("Expected Speed-DL or Cloud R2 link", links.any { it.name.contains("R2") || it.name.contains("Speed-DL") })
 
         val playableVerified = links.any { link ->
             val reqBuilder = Request.Builder().url(link.url)
@@ -105,9 +117,17 @@ class BanglaPlexProviderTest {
 
         val seriesUrl = "${provider.mainUrl}/watch/chaalchitro-the-ekchala-murders.html"
         val seriesLoad = tester.testLoad(seriesUrl, verbose = true)
-        assertTrue("Expected TvSeriesLoadResponse or MovieLoadResponse", seriesLoad != null)
-        if (seriesLoad is TvSeriesLoadResponse) {
-            assertTrue("Expected episodes to not set posterUrl", seriesLoad.episodes.all { it.posterUrl == null })
-        }
+        assertTrue("Expected TvSeriesLoadResponse for Chaalchitro", seriesLoad is TvSeriesLoadResponse)
+        val series = seriesLoad as TvSeriesLoadResponse
+        assertTrue("Expected series episodes", series.episodes.isNotEmpty())
+        assertTrue("Expected episodes to not set posterUrl", series.episodes.all { it.posterUrl == null })
+
+        val lotrUrl = "${provider.mainUrl}/watch/the-lord-of-the-rings-the-rings-of-power.html"
+        val lotrLoad = tester.testLoad(lotrUrl, verbose = true)
+        assertTrue("Expected TvSeriesLoadResponse for Rings of Power", lotrLoad is TvSeriesLoadResponse)
+        val lotr = lotrLoad as TvSeriesLoadResponse
+        assertTrue("Expected multiple parts/episodes for Rings of Power", lotr.episodes.size >= 2)
+        assertTrue("Expected IMDb score > 0", (lotr.score?.toDouble() ?: 0.0) > 0.0)
+        assertTrue("Expected actors without duplicates/blank", !lotr.actors.isNullOrEmpty())
     }
 }

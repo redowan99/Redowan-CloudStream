@@ -15,6 +15,7 @@ class BanglaPlexPlugin : Plugin() {
         registerExtractorAPI(StreamHGTo())
         registerExtractorAPI(Vibuxer())
         registerExtractorAPI(GDFlix())
+        registerExtractorAPI(GDFlixVip())
         registerExtractorAPI(GDFlixNew1())
         registerExtractorAPI(GDFlixNew2())
         registerExtractorAPI(GDFlixNew3())

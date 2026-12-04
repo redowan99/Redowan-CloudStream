@@ -2,6 +2,7 @@ package com.redowan
 
 import android.util.Log
 import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.newSubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorApi
@@ -18,6 +19,7 @@ open class PasteUrlExtractor : ExtractorApi() {
     override val requiresReferer = false
 
     private val tag = "PasteUrlExtractor"
+    private val ignoredAssetRegex = Regex("""(?i)\.(?:css|js|png|jpe?g|gif|svg|webp|ico|woff2?)(?:$|\?)""")
 
     override suspend fun getUrl(
         url: String,
@@ -36,13 +38,9 @@ open class PasteUrlExtractor : ExtractorApi() {
         }
 
         val formParams = doc.select("form input[name]").associateBy({ it.attr("name") }, { it.attr("value") })
-        Log.d(tag, "formParams count=${formParams.size}: $formParams")
-
         val unlockedDoc = if (formParams.isNotEmpty()) {
             try {
-                val postRes = app.post(pageUrl, referer = pageUrl, data = formParams).document
-                Log.d(tag, "Successfully unlocked links via POST")
-                postRes
+                app.post(pageUrl, referer = pageUrl, data = formParams).document
             } catch (e: Exception) {
                 Log.e(tag, "Error unlocking form: ${e.message}")
                 doc
@@ -53,13 +51,19 @@ open class PasteUrlExtractor : ExtractorApi() {
 
         val extractedLinks = unlockedDoc.select("a[href]")
             .map { it.attr("href").trim() }
-            .filter { it.startsWith("http") && !it.contains("pasteurl") && !it.contains("pastetot") }
+            .filter { href ->
+                href.startsWith("http") &&
+                    !href.contains("pasteurl") &&
+                    !href.contains("pastetot") &&
+                    !href.contains("bootstrapcdn") &&
+                    !href.contains("googleapis") &&
+                    !ignoredAssetRegex.containsMatchIn(href)
+            }
             .distinct()
 
         Log.d(tag, "Extracted ${extractedLinks.size} links from $pageUrl: $extractedLinks")
 
-        extractedLinks.forEach { link ->
-            Log.d(tag, "Passing link to loadExtractor: '$link'")
+        extractedLinks.amap { link ->
             loadExtractor(link, pageUrl, subtitleCallback, callback)
         }
     }
@@ -76,6 +80,9 @@ open class StreamHG : ExtractorApi() {
     override val requiresReferer = false
 
     private val tag = "StreamHG"
+    private val vttRegex = Regex("""https?://[^\s"'<>]+\.vtt[^\s"'<>]*""")
+    private val streamRegex = Regex("""https?://[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*""")
+    private val hlsFallbackRegex = Regex("""https?://[^\s"'<>]*(?:master|index|playlist|hls)[^\s"'<>]*""")
 
     override suspend fun getUrl(
         url: String,
@@ -103,35 +110,25 @@ open class StreamHG : ExtractorApi() {
         val unpackedText = getAndUnpack(html)
         val textToSearch = (unpackedText.ifBlank { html }).replace("\\/", "/")
 
-        Log.d(tag, "html len=${html.length}, unpacked len=${unpackedText.length}")
-
-        // Subtitles extraction (.vtt)
-        Regex("""https?://[^\s"'<>]+\.vtt[^\s"'<>]*""").findAll(textToSearch).forEach { match ->
+        vttRegex.findAll(textToSearch).forEach { match ->
             val subUrl = match.value.trim()
             val lang = if (subUrl.contains("_eng", ignoreCase = true)) "English" else "Subtitle"
-            Log.d(tag, "Found subtitle: $subUrl ($lang)")
             subtitleCallback(newSubtitleFile(lang, subUrl))
         }
 
-        // Extract m3u8 or mp4 URLs
-        val streamUrls = Regex("""https?://[^\s"'<>]+\.(?:m3u8|mp4)[^\s"'<>]*""")
-            .findAll(textToSearch)
+        val streamUrls = streamRegex.findAll(textToSearch)
             .map { it.value.trim() }
             .distinct()
             .toList()
 
-        Log.d(tag, "Found ${streamUrls.size} streamUrls: $streamUrls")
-
         val finalUrls = streamUrls.ifEmpty {
-            Regex("""https?://[^\s"'<>]*(?:master|index|playlist|hls)[^\s"'<>]*""")
-                .findAll(textToSearch)
+            hlsFallbackRegex.findAll(textToSearch)
                 .map { it.value.trim() }
                 .filter { it.contains(".m3u8") || it.contains(".mp4") || it.contains("/master") }
                 .distinct()
                 .toList()
         }
 
-        Log.d(tag, "Emitting ${finalUrls.size} extractor links")
         finalUrls.forEach { streamUrl ->
             val isM3u8 = streamUrl.contains(".m3u8") || streamUrl.contains("/master") || streamUrl.contains("hls")
             callback(
@@ -196,87 +193,109 @@ open class GDFlix : ExtractorApi() {
         val allLinks = doc.select("div.text-center a[href]")
         Log.d(tag, "Found ${allLinks.size} links on GDFlix page")
 
-        allLinks.forEach { a ->
+        allLinks.amap { a ->
             val text = a.text().trim()
             val href = a.attr("href").trim()
-            if (href.isBlank()) return@forEach
+            if (href.isBlank()) return@amap
 
             val isPixeldrain = href.contains("pixeldrain.com") ||
-                               href.contains("pixeldra.in") ||
-                               text.contains("pixeldrain", ignoreCase = true) ||
-                               text.contains("pixel", ignoreCase = true)
+                href.contains("pixeldra.in") ||
+                href.contains("pixeldrain.dev") ||
+                text.contains("pixeldrain", ignoreCase = true) ||
+                text.contains("pixel", ignoreCase = true)
 
             val isCloudR2 = text.contains("Cloud R2", ignoreCase = true) ||
-                            text.contains("R2 Cloud", ignoreCase = true) ||
-                            (text.contains("Cloud", ignoreCase = true) && text.contains("R2", ignoreCase = true))
+                text.contains("R2 Cloud", ignoreCase = true) ||
+                (text.contains("Cloud", ignoreCase = true) && text.contains("R2", ignoreCase = true))
 
-            if (isPixeldrain) {
-                val targetUrl = if (href.startsWith("http")) href else "$domain$href"
-                Log.d(tag, "Found Pixeldrain link text='$text', targetUrl='$targetUrl'")
+            val isSpeedDl = href.contains("speed-dl.", ignoreCase = true) ||
+                href.contains("mxgserver.workers.dev", ignoreCase = true)
 
-                if (targetUrl.contains("pixeldrain.com") || targetUrl.contains("pixeldra.in")) {
-                    loadExtractor(targetUrl, pageUrl, subtitleCallback, callback)
+            when {
+                isPixeldrain -> resolvePixeldrain(href, domain, pageUrl, subtitleCallback, callback)
+                isCloudR2 -> resolveCloudR2(href, domain, pageUrl, subtitleCallback, callback)
+                isSpeedDl -> emitDirectVideo("$name [Speed-DL]", href, domain, callback)
+            }
+        }
+    }
+
+    private suspend fun resolvePixeldrain(
+        href: String,
+        domain: String,
+        pageUrl: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val targetUrl = if (href.startsWith("http")) href else "$domain$href"
+        if (targetUrl.contains("pixeldrain.com") || targetUrl.contains("pixeldra.in") || targetUrl.contains("pixeldrain.dev")) {
+            loadExtractor(targetUrl, pageUrl, subtitleCallback, callback)
+            return
+        }
+        try {
+            val targetRes = app.get(targetUrl, referer = pageUrl, timeout = 20L)
+            val pixelLink = targetRes.document.select("a[href]")
+                .map { it.attr("href") }
+                .find { it.contains("pixeldrain.com") || it.contains("pixeldra.in") || it.contains("pixeldrain.dev") }
+                ?: targetRes.url
+            loadExtractor(pixelLink, pageUrl, subtitleCallback, callback)
+        } catch (e: Exception) {
+            Log.e(tag, "Error resolving Pixeldrain link '$targetUrl': ${e.message}")
+        }
+    }
+
+    private suspend fun resolveCloudR2(
+        href: String,
+        domain: String,
+        pageUrl: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val targetUrl = if (href.startsWith("http")) href else "$domain$href"
+        if (targetUrl.contains(".r2.dev") && targetUrl.startsWith("http")) {
+            emitDirectVideo("$name [Cloud R2]", targetUrl, domain, callback)
+            return
+        }
+        try {
+            val targetRes = app.get(targetUrl, referer = pageUrl, timeout = 20L)
+            val directUrl = targetRes.document
+                .selectFirst("a.btn-success, a.btn-primary, a[href*='download'], a.btn")
+                ?.attr("href")
+                ?.ifBlank { null }
+                ?: targetRes.url
+
+            if (directUrl.isNotBlank() && directUrl.startsWith("http")) {
+                if (directUrl.contains("pixeldrain.com") || directUrl.contains("pixeldra.in")) {
+                    loadExtractor(directUrl, pageUrl, subtitleCallback, callback)
                 } else {
-                    try {
-                        val targetRes = app.get(targetUrl, referer = pageUrl, timeout = 30L)
-                        val targetDoc = targetRes.document
-                        val pixelLink = targetDoc.select("a[href]").map { it.attr("href") }.find {
-                            it.contains("pixeldrain.com") || it.contains("pixeldra.in")
-                        } ?: targetRes.url
-
-                        Log.d(tag, "Extracted Pixeldrain URL: '$pixelLink'")
-                        loadExtractor(pixelLink, pageUrl, subtitleCallback, callback)
-                    } catch (e: Exception) {
-                        Log.e(tag, "Error resolving Pixeldrain link '$targetUrl': ${e.message}")
-                    }
-                }
-            } else if (isCloudR2) {
-                val targetUrl = if (href.startsWith("http")) href else "$domain$href"
-                Log.d(tag, "Found Cloud R2 link text='$text', targetUrl='$targetUrl'")
-
-                if (targetUrl.contains(".r2.dev") && targetUrl.startsWith("http")) {
-                    callback(
-                        newExtractorLink(
-                            source = "$name [Cloud R2]",
-                            name = "$name [Cloud R2]",
-                            url = targetUrl,
-                            type = ExtractorLinkType.VIDEO
-                        )
-                    )
-                } else {
-                    try {
-                        val targetRes = app.get(targetUrl, referer = pageUrl, timeout = 30L)
-                        val targetDoc = targetRes.document
-
-                        val directUrl = targetDoc.selectFirst("a.btn-success, a.btn-primary, a[href*='download'], a.btn")?.attr("href")
-                            ?.ifBlank { null }
-                            ?: targetRes.url
-
-                        Log.d(tag, "Extracted Cloud R2 directUrl: '$directUrl'")
-
-                        if (directUrl.isNotBlank() && directUrl.startsWith("http")) {
-                            if (directUrl.contains("pixeldrain.com") || directUrl.contains("pixeldra.in")) {
-                                loadExtractor(directUrl, pageUrl, subtitleCallback, callback)
-                            } else {
-                                callback(
-                                    newExtractorLink(
-                                        source = "$name [Cloud R2]",
-                                        name = "$name [Cloud R2]",
-                                        url = directUrl,
-                                        type = ExtractorLinkType.VIDEO
-                                    )
-                                )
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.e(tag, "Error resolving Cloud R2 link '$targetUrl': ${e.message}")
-                    }
+                    emitDirectVideo("$name [Cloud R2]", directUrl, domain, callback)
                 }
             }
+        } catch (e: Exception) {
+            Log.e(tag, "Error resolving Cloud R2 link '$targetUrl': ${e.message}")
+        }
+    }
+
+    private suspend fun emitDirectVideo(
+        label: String,
+        href: String,
+        domain: String,
+        callback: (ExtractorLink) -> Unit
+    ) {
+        val url = if (href.startsWith("http")) href else "$domain$href"
+        if (url.startsWith("http")) {
+            callback(
+                newExtractorLink(
+                    source = label,
+                    name = label,
+                    url = url,
+                    type = ExtractorLinkType.VIDEO
+                )
+            )
         }
     }
 }
 
+class GDFlixVip : GDFlix() { override var mainUrl = "https://gdflix.vip" }
 class GDFlixNew1 : GDFlix() { override var mainUrl = "https://new1.gdflix.io" }
 class GDFlixNew2 : GDFlix() { override var mainUrl = "https://new2.gdflix.io" }
 class GDFlixNew3 : GDFlix() { override var mainUrl = "https://new3.gdflix.io" }
