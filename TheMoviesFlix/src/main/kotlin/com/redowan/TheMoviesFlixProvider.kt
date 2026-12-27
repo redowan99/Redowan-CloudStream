@@ -11,6 +11,7 @@ import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.app
+import com.lagradost.cloudstream3.extractors.StreamTape
 import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newEpisode
 import com.lagradost.cloudstream3.newHomePageResponse
@@ -28,7 +29,7 @@ import org.jsoup.nodes.Element
 import java.net.URLEncoder
 
 class TheMoviesFlixProvider : MainAPI() {
-    override var mainUrl = "https://themoviesflix.talk"
+    override var mainUrl = "https://themoviesflix.wine"
     override var name = "TheMoviesFlix"
     override var lang = "hi"
     override val hasMainPage = true
@@ -59,6 +60,7 @@ class TheMoviesFlixProvider : MainAPI() {
         "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     )
 
+    private val mobileJsr = Regex("""^https?://(?:www\.)?mobilejsr\.(?:com|me)/""", RegexOption.IGNORE_CASE)
     private val seriesRegex = """\b(?:Season|Series|Web[\s-]*Series|S\d{1,2}(?:E\[?\d+)?)\b""".toRegex(RegexOption.IGNORE_CASE)
     private val episodeHeadingRegex = """(?i)\b(?:Epi|Episode|Ep)[-\s_.]*0?(\d{1,3})\b|\bS\d{1,2}E0?(\d{1,3})\b""".toRegex()
     private val seasonRegex = """(?i)\bS(?:eason)?[-\s]*0?(\d{1,2})\b""".toRegex()
@@ -109,7 +111,7 @@ class TheMoviesFlixProvider : MainAPI() {
 
     override suspend fun load(url: String): LoadResponse {
         val parts = url.split(" + ")
-        val targetUrl = parts[0].trim()
+        val targetUrl = parts[0].trim().replaceFirst("https://themoviesflix.talk/", "$mainUrl/")
         val fallbackPoster = parts.getOrNull(1)?.trim()?.takeIf { it.startsWith("http") }
 
         val doc = app.get(targetUrl, allowRedirects = true, timeout = 30, headers = headers).document
@@ -241,7 +243,7 @@ class TheMoviesFlixProvider : MainAPI() {
 
         rawLinks.amap { rawLink ->
             runCatching {
-                if (rawLink.contains("mobilejsr.com", ignoreCase = true)) {
+                if (mobileJsr.containsMatchIn(rawLink)) {
                     val unlockedUrls = extractMobileJsrLinks(rawLink)
                     unlockedUrls.amap { unlocked ->
                         runCatching {
@@ -283,7 +285,7 @@ class TheMoviesFlixProvider : MainAPI() {
                 val href = anchor.attr("href").trim()
                 if (!href.startsWith("http")) return@mapNotNull null
                 if (
-                    href.contains("mobilejsr.com", ignoreCase = true) ||
+                    mobileJsr.containsMatchIn(href) ||
                     href.contains("is.gd/", ignoreCase = true) ||
                     href.contains("google.com", ignoreCase = true)
                 ) return@mapNotNull null
@@ -299,6 +301,10 @@ class TheMoviesFlixProvider : MainAPI() {
         callback: (ExtractorLink) -> Unit
     ) {
         when {
+            link.startsWith("https://streamtape.to/", ignoreCase = true) -> {
+                StreamTape().getUrl(link, referer)?.forEach(callback)
+            }
+
             link.contains("veryfastdownload", ignoreCase = true) -> {
                 val downloadLink = link.replace("watch2", "download2")
                 val html = app.get(downloadLink, timeout = 30, headers = headers).document.html()
@@ -362,9 +368,10 @@ class TheMoviesFlixProvider : MainAPI() {
     }
 
     private fun isContentDownloadLink(href: String, anchor: Element): Boolean {
+        if (anchor.text().contains("screensho", ignoreCase = true)) return false
         if (href.contains("t.me/", ignoreCase = true)) return false
         if (href.contains("themoviesflix.", ignoreCase = true) && !anchor.hasClass("maxbutton")) return false
-        return href.contains("mobilejsr.com", ignoreCase = true) ||
+        return mobileJsr.containsMatchIn(href) ||
             anchor.hasClass("wo") ||
             anchor.hasClass("hsl") ||
             anchor.hasClass("sdl") ||

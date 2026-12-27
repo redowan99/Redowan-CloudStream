@@ -232,7 +232,8 @@ class HubCloud : ExtractorApi() {
             if (!href.startsWith("http") || text.isEmpty()) return@forEach
 
             when {
-                href.contains("workers.dev") || href.contains("r2.dev") || text.contains("Download File", ignoreCase = true) -> {
+                href.contains(".r2.cloudflarestorage.com/") || href.contains("workers.dev") ||
+                    href.contains("r2.dev") || text.contains("Download File", ignoreCase = true) -> {
                     if (seen.add(href)) {
                         callback.invoke(
                             newExtractorLink("HubCloud", "HubCloud [Fast]$suffix", href) {

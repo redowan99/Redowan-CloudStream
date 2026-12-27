@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 7
+version = 8
 
 android {
     namespace = "com.redowan"
@@ -25,7 +25,7 @@ cloudstream {
     )
     language = "hi"
 
-    iconUrl = "https://themoviesflix.talk/wp-content/uploads/2025/09/moviesflix-favicon.png"
+    iconUrl = "https://themoviesflix.wine/wp-content/uploads/2025/09/moviesflix-favicon.png"
 }
 
 dependencies {
