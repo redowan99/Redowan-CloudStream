@@ -25,8 +25,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.jsoup.nodes.Element
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 data class LiveChannelData(
     val poster: String,
@@ -42,7 +46,6 @@ open class BdixBdipTVProvider : MainAPI() {
     override val hasDownloadSupport = false
     override val hasQuickSearch = false
     override val supportedTypes = setOf(TvType.Live)
-    open val liveServer = "http://103.89.248.14:8082/"
 
     override val mainPage = mainPageOf(
         "lsports" to "Live Sports",
@@ -59,17 +62,47 @@ open class BdixBdipTVProvider : MainAPI() {
     private val rowCache = ConcurrentHashMap<String, Pair<Long, HomePageList>>()
     private val cacheTtlMs: Long = 30 * 60 * 1000L // 30 minutes
 
-    private suspend fun isChannelWorking(stream: String): Boolean {
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                val playUrl = "$mainUrl/play.php?stream=$stream"
-                val doc = app.get(playUrl, referer = mainUrl, timeout = 1L, cacheTime = 60).document
-                val iframeSrc = doc.selectFirst("iframe")?.attr("src") ?: return@runCatching false
-                val m3uLink = iframeSrc.replace("embed.html", "index.fmp4.m3u8")
-                val res = app.get(m3uLink, referer = mainUrl, timeout = 1L, cacheTime = 60)
-                res.isSuccessful && res.text.contains("#EXTM3U")
-            }.getOrDefault(false)
+    private val probeDispatcher = Dispatchers.IO.limitedParallelism(32)
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(250, TimeUnit.MILLISECONDS)
+        .callTimeout(3, TimeUnit.SECONDS)
+        .build()
+    private val embedRegex = Regex("""<iframe\b[^>]*\bsrc=["']([^"']+/embed\.html[^"']*)["']""", RegexOption.IGNORE_CASE)
+    private val verified = ConcurrentHashMap<String, Pair<Long, String>>()
+
+    private fun request(url: String) = Request.Builder().url(url).header("Referer", "$mainUrl/").build()
+
+    // play.php rotates hosts. Keep the exact signed URL that passed the playlist check.
+    private fun workingPlaylist(stream: String, budgetMs: Long): String? {
+        verified[stream]?.let { (time, url) ->
+            if (System.currentTimeMillis() - time < 5 * 60_000L) return url
         }
+        val player = request("$mainUrl/play.php?stream=$stream")
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budgetMs)
+        fun fetch(request: Request) = client.newCall(request).apply {
+            timeout().deadlineNanoTime(deadline)
+        }.execute()
+
+        repeat(2) {
+            if (System.nanoTime() >= deadline) return null
+            try {
+                val src = fetch(player).use { response ->
+                    if (!response.isSuccessful) return null
+                    embedRegex.find(response.body.string())?.groupValues?.get(1) ?: return null
+                }
+                val url = src.replace("/embed.html", "/index.fmp4.m3u8").replace("&amp;", "&")
+                val playlist = player.url.resolve(url)?.toString() ?: return null
+                fetch(request(playlist)).use { response ->
+                    if (response.isSuccessful && response.body.source().readUtf8(7) == "#EXTM3U") {
+                        verified[stream] = System.currentTimeMillis() to playlist
+                        return playlist
+                    }
+                }
+            } catch (_: IOException) {
+                // A fresh player request can give us another host.
+            }
+        }
+        return null
     }
 
     override suspend fun getMainPage(
@@ -83,18 +116,10 @@ open class BdixBdipTVProvider : MainAPI() {
         }
 
         val doc = app.get(mainUrl, cacheTime = 30).document
-        val posts = doc.select("div.item.${request.data}")
-        val workingItems = posts.map { post ->
-            async(Dispatchers.IO) {
-                val result = getResult(post)
-                val stream = try {
-                    AppUtils.parseJson<LiveChannelData>(result.url).stream
-                } catch (_: Exception) {
-                    result.url.split(" ; ").getOrNull(2) ?: ""
-                }
-                if (stream.isNotBlank() && isChannelWorking(stream)) {
-                    result
-                } else null
+        val channels = doc.select("div.item.${request.data} a[onclick]").mapNotNull(::parseChannel)
+        val workingItems = channels.distinctBy { it.stream }.map { channel ->
+            async(probeDispatcher) {
+                if (workingPlaylist(channel.stream, budgetMs = 1150) != null) getResult(channel) else null
             }
         }.awaitAll().filterNotNull()
 
@@ -103,41 +128,33 @@ open class BdixBdipTVProvider : MainAPI() {
             list = workingItems,
             isHorizontalImages = false
         )
-        rowCache[request.data] = Pair(now, homeList)
+        if (workingItems.isNotEmpty()) rowCache[request.data] = Pair(now, homeList)
 
         newHomePageResponse(homeList, hasNext = false)
     }
 
     private val hrefRegex = Regex("""play\.php\?stream=([^']+)""")
-    private fun getResult(post: Element): LiveSearchResponse {
-        val imgRelative = post.select("img").attr("src")
-        val imageLink = fixUrl(imgRelative)
-        val link = hrefRegex.find(post.select("a").attr("onclick"))?.groupValues?.get(1) ?: ""
-        val name = link.replace("-", " ")
-        val payload = LiveChannelData(imageLink, name, link).toJson()
-        return newLiveSearchResponse(name, payload) {
-            this.posterUrl = imageLink
+    private fun parseChannel(anchor: Element): LiveChannelData? {
+        val stream = hrefRegex.find(anchor.attr("onclick"))?.groupValues?.get(1) ?: return null
+        val poster = anchor.selectFirst("img[src]")?.attr("src") ?: return null
+        return LiveChannelData(fixUrl(poster), stream.replace('-', ' ').replace('_', ' '), stream)
+    }
+
+    private fun getResult(channel: LiveChannelData): LiveSearchResponse {
+        return newLiveSearchResponse(channel.name, channel.toJson(), TvType.Live, false) {
+            posterUrl = channel.poster
         }
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
         val doc = app.get(mainUrl, cacheTime = 60).document
-        return doc.select("div.item_content > a").mapNotNull { post ->
-            val link = hrefRegex.find(post.attr("onclick"))?.groupValues?.get(1) ?: ""
-            if (link.isBlank()) return@mapNotNull null
-            val name = link.replace("-", " ")
-            if (name.contains(query, ignoreCase = true)) {
-                val imgRelative = post.select("img").attr("src")
-                val imageLink = fixUrl(imgRelative)
-                val payload = LiveChannelData(imageLink, name, link).toJson()
-                newLiveSearchResponse(name, payload, TvType.Live, true) {
-                    this.posterUrl = imageLink
-                }
-            } else null
-        }
+        return doc.select("div.item a[onclick]").mapNotNull(::parseChannel)
+            .filter { it.name.contains(query, ignoreCase = true) }
+            .distinctBy { it.stream }
+            .map(::getResult)
     }
 
-    override suspend fun load(url: String): LoadResponse {
+    override suspend fun load(url: String): LoadResponse? {
         val channelData = try {
             AppUtils.parseJson<LiveChannelData>(url)
         } catch (_: Exception) {
@@ -149,19 +166,10 @@ open class BdixBdipTVProvider : MainAPI() {
             )
         }
 
-        val playUrl = "$mainUrl/play.php?stream=${channelData.stream}"
-        val doc = try {
-            app.get(playUrl, referer = mainUrl, timeout = 15L).document
-        } catch (_: Exception) {
-            null
-        }
-
-        val iframeSrc = doc?.selectFirst("iframe")?.attr("src") ?: ""
-        val m3uLink = if (iframeSrc.isNotBlank()) {
-            iframeSrc.replace("embed.html", "index.fmp4.m3u8")
-        } else {
-            "$liveServer${channelData.stream}/index.fmp4.m3u8"
-        }
+        if (channelData.stream.isBlank()) return null
+        val m3uLink = withContext(Dispatchers.IO) {
+            workingPlaylist(channelData.stream, budgetMs = 3000)
+        } ?: return null
 
         return newLiveStreamLoadResponse(
             name = channelData.name.ifBlank { name },
@@ -184,7 +192,7 @@ open class BdixBdipTVProvider : MainAPI() {
                 name = this.name,
                 url = data,
                 type = ExtractorLinkType.M3U8
-            )
+            ) { referer = "$mainUrl/" }
         )
         return true
     }
