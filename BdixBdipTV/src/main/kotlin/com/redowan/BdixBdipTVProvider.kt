@@ -9,6 +9,7 @@ import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.addSeasonNames
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.fixUrl
 import com.lagradost.cloudstream3.mainPageOf
@@ -147,14 +148,19 @@ open class BdixBdipTVProvider : MainAPI() {
         }
     }
 
-    private suspend fun allChannels(): List<LiveChannelData> {
+    private suspend fun allChannels(): List<Pair<String, LiveChannelData>> {
         val doc = app.get(mainUrl, cacheTime = 60).document
-        return doc.select("div.item a[onclick]").mapNotNull(::parseChannel)
-            .distinctBy { it.stream }
+        return doc.select("div.item a[onclick]").mapNotNull { anchor ->
+            val channel = parseChannel(anchor) ?: return@mapNotNull null
+            val item = anchor.closest("div.item")
+            val category = mainPage.firstOrNull { item?.hasClass(it.data) == true }
+            (category?.name ?: "Other") to channel
+        }.distinctBy { it.second.stream }
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
         return allChannels()
+            .map { it.second }
             .filter { it.name.contains(query, ignoreCase = true) }
             .map(::getResult)
     }
@@ -173,21 +179,25 @@ open class BdixBdipTVProvider : MainAPI() {
 
         if (channelData.stream.isBlank()) return null
         val channels = allChannels()
-        val start = channels.indexOfFirst { it.stream == channelData.stream }
+        val start = channels.indexOfFirst { it.second.stream == channelData.stream }
         val ordered = if (start < 0) {
-            listOf(channelData) + channels
+            listOf("Other" to channelData) + channels
         } else {
             channels.drop(start) + channels.take(start)
         }
-        val episodes = ordered.mapIndexed { index, channel ->
-            // Resolve the signed playlist only when the player requests this channel.
-            newEpisode(channel.stream, {
-                name = channel.name
-                season = 1
-                episode = index + 1
-            }, false)
+        // groupBy preserves the selected category and channel as the first season and episode.
+        val seasons = ordered.groupBy({ it.first }, { it.second })
+        val episodes = seasons.values.flatMapIndexed { seasonIndex, members ->
+            members.mapIndexed { index, channel ->
+                newEpisode(channel.stream, {
+                    name = channel.name
+                    season = seasonIndex + 1
+                    episode = index + 1
+                }, false)
+            }
         }
         return newTvSeriesLoadResponse(channelData.name.ifBlank { name }, url, TvType.TvSeries, episodes) {
+            addSeasonNames(seasons.keys.toList())
             this.posterUrl = channelData.poster
         }
     }

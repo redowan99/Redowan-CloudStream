@@ -29,15 +29,26 @@ class BdixBdipTVProviderTest {
             val first = row.list.firstOrNull() ?: listed
             val image = app.get(requireNotNull(first.posterUrl), headers = mapOf("Connection" to "close"))
             assertTrue(row.name, image.isSuccessful && image.headers["Content-Type"]?.startsWith("image/") == true)
-            val episodes = (tester.testLoad(first.url) as TvSeriesLoadResponse).episodes
+            val series = tester.testLoad(first.url) as TvSeriesLoadResponse
+            val episodes = series.episodes
             assertEquals(search.size, episodes.size)
             if (index == 0) println("${provider.name}: ${episodes.size} channel episodes")
             assertEquals(search.size, episodes.distinctBy { it.data }.size)
             assertTrue(episodes.none { it.data.startsWith("http") })
-            val start = search.indexOfFirst { it.url == first.url }
-            assertTrue(start >= 0)
-            assertEquals((search.drop(start) + search.take(start)).map { it.name }, episodes.map { it.name })
-            assertEquals((1..episodes.size).toList(), episodes.map { it.episode })
+            val seasons = requireNotNull(series.seasonNames)
+            assertEquals(category.name, seasons.first().name)
+            assertEquals(first.name, episodes.first().name)
+            assertEquals(1, episodes.first().season)
+            assertEquals(provider.mainPage.size, seasons.size)
+            for (group in provider.mainPage) {
+                val season = seasons.single { it.name == group.name }
+                val members = episodes.filter { it.season == season.season }
+                val expected = listings.select("div.item.${group.data} a[onclick]").map {
+                    it.attr("onclick").substringAfter("stream=").substringBefore("'")
+                }
+                assertEquals(expected.toSet(), members.map { it.data }.toSet())
+                assertEquals((1..members.size).toList(), members.map { it.episode })
+            }
             if (row.list.isEmpty()) continue
             playableRows++
             val link = tester.testLoadLinks(episodes.first().data).first.single()
