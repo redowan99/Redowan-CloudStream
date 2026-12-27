@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -61,8 +63,10 @@ open class BdixBdipTVProvider : MainAPI() {
         "music" to "Music"
     )
 
-    private val rowCache = ConcurrentHashMap<String, Pair<Long, HomePageList>>()
-    private val cacheTtlMs: Long = 30 * 60 * 1000L // 30 minutes
+    private val listingLock = Mutex()
+    private var listings: Map<String, List<LiveChannelData>>? = null
+    private val categoryLocks = mainPage.associate { it.data to Mutex() }
+    private val checked = ConcurrentHashMap<String, List<LiveChannelData>>()
 
     private val probeDispatcher = Dispatchers.IO.limitedParallelism(32)
     private val client = OkHttpClient.Builder()
@@ -107,32 +111,45 @@ open class BdixBdipTVProvider : MainAPI() {
         return null
     }
 
+    private suspend fun channelListings() = listingLock.withLock {
+        listings ?: run {
+            val doc = app.get(mainUrl).document
+            val groups = mainPage.associate { category ->
+                category.data to doc.select("div.item.${category.data} a[onclick]")
+                    .mapNotNull(::parseChannel).distinctBy { it.stream }
+            }
+            if (groups.values.any { it.isNotEmpty() }) listings = groups
+            groups
+        }
+    }
+
+    // Concurrent homepage and player requests share one scan per category, including offline rows.
+    private suspend fun workingChannels(category: String): List<LiveChannelData> {
+        val lock = categoryLocks[category] ?: return emptyList()
+        val channels = lock.withLock {
+            checked[category] ?: coroutineScope {
+                val candidates = channelListings()[category].orEmpty()
+                if (candidates.isEmpty()) return@coroutineScope emptyList()
+                candidates.map { channel ->
+                    async(probeDispatcher) {
+                        channel.takeIf { workingPlaylist(it.stream, budgetMs = 1150) != null }
+                    }
+                }.awaitAll().filterNotNull().also { checked[category] = it }
+            }
+        }
+        return channels.filter { verified.containsKey(it.stream) }
+    }
+
     override suspend fun getMainPage(
         page: Int,
         request: MainPageRequest
-    ): HomePageResponse = coroutineScope {
-        val now = System.currentTimeMillis()
-        val cached = rowCache[request.data]
-        if (cached != null && (now - cached.first) < cacheTtlMs) {
-            return@coroutineScope newHomePageResponse(cached.second, hasNext = false)
-        }
-
-        val doc = app.get(mainUrl, cacheTime = 30).document
-        val channels = doc.select("div.item.${request.data} a[onclick]").mapNotNull(::parseChannel)
-        val workingItems = channels.distinctBy { it.stream }.map { channel ->
-            async(probeDispatcher) {
-                if (workingPlaylist(channel.stream, budgetMs = 1150) != null) getResult(channel) else null
-            }
-        }.awaitAll().filterNotNull()
-
+    ): HomePageResponse {
         val homeList = HomePageList(
             name = request.name,
-            list = workingItems,
+            list = workingChannels(request.data).map(::getResult),
             isHorizontalImages = false
         )
-        if (workingItems.isNotEmpty()) rowCache[request.data] = Pair(now, homeList)
-
-        newHomePageResponse(homeList, hasNext = false)
+        return newHomePageResponse(homeList, hasNext = false)
     }
 
     private val hrefRegex = Regex("""play\.php\?stream=([^']+)""")
@@ -148,14 +165,10 @@ open class BdixBdipTVProvider : MainAPI() {
         }
     }
 
-    private suspend fun allChannels(): List<Pair<String, LiveChannelData>> {
-        val doc = app.get(mainUrl, cacheTime = 60).document
-        return doc.select("div.item a[onclick]").mapNotNull { anchor ->
-            val channel = parseChannel(anchor) ?: return@mapNotNull null
-            val item = anchor.closest("div.item")
-            val category = mainPage.firstOrNull { item?.hasClass(it.data) == true }
-            (category?.name ?: "Other") to channel
-        }.distinctBy { it.second.stream }
+    private suspend fun allChannels(): List<Pair<String, LiveChannelData>> = coroutineScope {
+        mainPage.map { category ->
+            async { workingChannels(category.data).map { category.name to it } }
+        }.awaitAll().flatten().distinctBy { it.second.stream }
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
@@ -180,11 +193,8 @@ open class BdixBdipTVProvider : MainAPI() {
         if (channelData.stream.isBlank()) return null
         val channels = allChannels()
         val start = channels.indexOfFirst { it.second.stream == channelData.stream }
-        val ordered = if (start < 0) {
-            listOf("Other" to channelData) + channels
-        } else {
-            channels.drop(start) + channels.take(start)
-        }
+        if (start < 0) return null
+        val ordered = channels.drop(start) + channels.take(start)
         // groupBy preserves the selected category and channel as the first season and episode.
         val seasons = ordered.groupBy({ it.first }, { it.second })
         val episodes = seasons.values.flatMapIndexed { seasonIndex, members ->
@@ -212,7 +222,10 @@ open class BdixBdipTVProvider : MainAPI() {
         val playlist = if (data.startsWith("http://") || data.startsWith("https://")) {
             data // Previously saved direct playlist.
         } else {
-            withContext(Dispatchers.IO) { workingPlaylist(data, budgetMs = 3000) } ?: return false
+            withContext(Dispatchers.IO) { workingPlaylist(data, budgetMs = 3000) } ?: run {
+                verified.remove(data)
+                return false
+            }
         }
         callback.invoke(
             newExtractorLink(
