@@ -1,6 +1,6 @@
 package com.redowan
 
-import com.lagradost.cloudstream3.LiveStreamLoadResponse
+import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstreamtest.ProviderTester
 import kotlinx.coroutines.runBlocking
@@ -27,16 +27,20 @@ class BdixBdipTVProviderTest {
             val stream = anchor.attr("onclick").substringAfter("stream=").substringBefore("'")
             val listed = search.first { it.name == stream.replace('-', ' ').replace('_', ' ') }
             val first = row.list.firstOrNull() ?: listed
-            val image = app.get(requireNotNull(first.posterUrl))
+            val image = app.get(requireNotNull(first.posterUrl), headers = mapOf("Connection" to "close"))
             assertTrue(row.name, image.isSuccessful && image.headers["Content-Type"]?.startsWith("image/") == true)
-            if (row.list.isEmpty()) {
-                // Live events and whole categories can go offline. Check a listing with the longer playback timeout.
-                assertEquals(row.name, null, tester.testLoad(listed.url))
-                continue
-            }
+            val episodes = (tester.testLoad(first.url) as TvSeriesLoadResponse).episodes
+            assertEquals(search.size, episodes.size)
+            if (index == 0) println("${provider.name}: ${episodes.size} channel episodes")
+            assertEquals(search.size, episodes.distinctBy { it.data }.size)
+            assertTrue(episodes.none { it.data.startsWith("http") })
+            val start = search.indexOfFirst { it.url == first.url }
+            assertTrue(start >= 0)
+            assertEquals((search.drop(start) + search.take(start)).map { it.name }, episodes.map { it.name })
+            assertEquals((1..episodes.size).toList(), episodes.map { it.episode })
+            if (row.list.isEmpty()) continue
             playableRows++
-            val channel = tester.testLoad(first.url) as LiveStreamLoadResponse
-            val link = tester.testLoadLinks(channel.dataUrl).first.single()
+            val link = tester.testLoadLinks(episodes.first().data).first.single()
             val playlist = app.get(link.url, referer = link.referer)
             assertTrue(row.name, playlist.isSuccessful && playlist.text.startsWith("#EXTM3U"))
         }

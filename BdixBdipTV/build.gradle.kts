@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 11
+version = 12
 
 android {
     namespace = "com.redowan"
@@ -19,7 +19,7 @@ cloudstream {
     status = 1 // will be 3 if unspecified
 
     tvTypes = listOf(
-        "Live"
+        "Live", "TvSeries"
     )
     language = "bn"
 

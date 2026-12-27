@@ -12,9 +12,10 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.fixUrl
 import com.lagradost.cloudstream3.mainPageOf
+import com.lagradost.cloudstream3.newEpisode
 import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newLiveSearchResponse
-import com.lagradost.cloudstream3.newLiveStreamLoadResponse
+import com.lagradost.cloudstream3.newTvSeriesLoadResponse
 import com.lagradost.cloudstream3.utils.AppUtils
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -45,7 +46,7 @@ open class BdixBdipTVProvider : MainAPI() {
     override val hasMainPage = true
     override val hasDownloadSupport = false
     override val hasQuickSearch = false
-    override val supportedTypes = setOf(TvType.Live)
+    override val supportedTypes = setOf(TvType.Live, TvType.TvSeries)
 
     override val mainPage = mainPageOf(
         "lsports" to "Live Sports",
@@ -146,11 +147,15 @@ open class BdixBdipTVProvider : MainAPI() {
         }
     }
 
-    override suspend fun search(query: String): List<SearchResponse> {
+    private suspend fun allChannels(): List<LiveChannelData> {
         val doc = app.get(mainUrl, cacheTime = 60).document
         return doc.select("div.item a[onclick]").mapNotNull(::parseChannel)
-            .filter { it.name.contains(query, ignoreCase = true) }
             .distinctBy { it.stream }
+    }
+
+    override suspend fun search(query: String): List<SearchResponse> {
+        return allChannels()
+            .filter { it.name.contains(query, ignoreCase = true) }
             .map(::getResult)
     }
 
@@ -167,15 +172,22 @@ open class BdixBdipTVProvider : MainAPI() {
         }
 
         if (channelData.stream.isBlank()) return null
-        val m3uLink = withContext(Dispatchers.IO) {
-            workingPlaylist(channelData.stream, budgetMs = 3000)
-        } ?: return null
-
-        return newLiveStreamLoadResponse(
-            name = channelData.name.ifBlank { name },
-            url = url,
-            dataUrl = m3uLink
-        ) {
+        val channels = allChannels()
+        val start = channels.indexOfFirst { it.stream == channelData.stream }
+        val ordered = if (start < 0) {
+            listOf(channelData) + channels
+        } else {
+            channels.drop(start) + channels.take(start)
+        }
+        val episodes = ordered.mapIndexed { index, channel ->
+            // Resolve the signed playlist only when the player requests this channel.
+            newEpisode(channel.stream, {
+                name = channel.name
+                season = 1
+                episode = index + 1
+            }, false)
+        }
+        return newTvSeriesLoadResponse(channelData.name.ifBlank { name }, url, TvType.TvSeries, episodes) {
             this.posterUrl = channelData.poster
         }
     }
@@ -186,11 +198,17 @@ open class BdixBdipTVProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+        if (data.isBlank()) return false
+        val playlist = if (data.startsWith("http://") || data.startsWith("https://")) {
+            data // Previously saved direct playlist.
+        } else {
+            withContext(Dispatchers.IO) { workingPlaylist(data, budgetMs = 3000) } ?: return false
+        }
         callback.invoke(
             newExtractorLink(
                 source = this.name,
                 name = this.name,
-                url = data,
+                url = playlist,
                 type = ExtractorLinkType.M3U8
             ) { referer = "$mainUrl/" }
         )
